@@ -33,6 +33,10 @@ TEMPLATES = [
     {"id": "cashflow", "name": "Cash flow, indirect",
      "about": "Net income plus the movement in each balance sheet group, month by month, checked against "
               "the movement in the bank accounts."},
+    {"id": "location", "name": "P&L by location (one column per shop)",
+     "about": "Sales, cost of sales, gross profit, payroll, other expenses, EBITDA and net profit, with margins, for "
+              "each location side by side, their total and a check against NetSuite. Each line's account codes are "
+              "typed once on the layout sheet. Year to date; rolls forward."},
     {"id": "hotel", "name": "Hotel P&L (USALI summary)",
      "about": "Revenue and departmental profit for Rooms, Food and Beverage and the other operated departments, the "
               "undistributed expenses, gross operating profit and GOP %, with occupancy, ADR and RevPAR when the room "
@@ -453,7 +457,128 @@ def _rolling12(ledger, name):
     return design
 
 
-SPECIAL = {"hotel": _hotel, "usali": _usali, "restaurant": _restaurant, "forecast": _forecast, "rolling12": _rolling12}
+# ------------------------------------------------------------- by location --
+MAX_LOCATION_COLUMNS = 60          # leaves room for the total, NetSuite and difference columns
+DEPRECIATION_RE = r"depreciat|amorti[sz]"
+INTEREST_RE = r"interest|finance\s+(cost|charge)|loan\s+charge"
+
+
+def _number_key(number):
+    return (0, int(number), "") if number.isdigit() else (1, 0, number.lower())
+
+
+def account_codes(ledger, numbers):
+    """Account numbers as short codes: accounts next to each other in the chart become a range. '4000-4100, 4300'.
+    Only numeric accounts make a range, and a range never spans an account that is not in the list."""
+    wanted = set(numbers)
+    runs, current = [], []
+    for a in sorted(ledger.accounts(), key=lambda a: _number_key(a["number"])):
+        number = a["number"]
+        if number in wanted and number.isdigit():
+            current.append(number)
+            continue
+        if current:
+            runs.append(current)
+            current = []
+        if number in wanted:
+            runs.append([number])
+    if current:
+        runs.append(current)
+    return ", ".join(run[0] if len(run) == 1 else "%s-%s" % (run[0], run[-1]) for run in runs)
+
+
+def _leaf_locations(ledger):
+    """The lowest-level locations (the shops): a location with others under it is a region, not a shop."""
+    try:
+        names = ledger.segments("location")
+    except LedgerError:
+        names = []
+    return [n for n in names if not any(other.startswith(n + " : ") for other in names)]
+
+
+def _location_lines(ledger):
+    """(lines, notes): the measures, each an accounts line with its account codes, then the results."""
+    accounts = ledger.accounts()
+    pick = lambda kinds, pattern=None, drop=(): [  # noqa: E731
+        a["number"] for a in accounts if a["type"] in kinds and a["number"] not in drop
+        and (pattern is None or re.search(pattern, a["name"], re.I))]
+    depreciation = pick(("Expense", "OthExpense"), DEPRECIATION_RE)
+    interest = pick(("Expense", "OthExpense"), INTEREST_RE, depreciation)
+    below = set(depreciation) | set(interest)
+    payroll = pick(("Expense",), PAYROLL_RE, below)
+    opex = pick(("Expense",), None, below | set(payroll))
+    lines, notes, cost = [], [], []
+
+    def measure(section, label, numbers, fmt=""):
+        if numbers:
+            lines.append((section, label, "accounts", account_codes(ledger, numbers), "", fmt))
+        return bool(numbers)
+
+    measure("Sales", "Sales", pick(("Income",)), "base")
+    has_cogs = measure("Sales", "Cost of Sales", pick(("COGS",)))
+    lines += [("Gross Profit", "Gross Profit", "formula", "=[Sales]-[Cost of Sales]" if has_cogs else "=[Sales]", "", "bold"),
+              ("Gross Profit", "Gross Margin %", "formula", "=[Gross Profit]/[Sales]", "", "percent")]
+    for label, numbers in (("Payroll", payroll), ("Other Operating Expenses", opex)):
+        if measure("Operating Expenses", label, numbers):
+            cost.append(label)
+    lines += [("EBITDA", "EBITDA", "formula", "=[Gross Profit]" + "".join("-[%s]" % c for c in cost), "", "bold"),
+              ("EBITDA", "EBITDA %", "formula", "=[EBITDA]/[Sales]", "", "percent")]
+    net = "=[EBITDA]"
+    for label, numbers, sign in (("Depreciation and Amortisation", depreciation, "-"), ("Finance Costs", interest, "-"),
+                                 ("Other Income", pick(("OthIncome",)), "+"),
+                                 ("Other Expenses", pick(("OthExpense",), None, below), "-")):
+        if measure("Below EBITDA", label, numbers):
+            net += "%s[%s]" % (sign, label)
+    lines += [("Net Profit", "Net Profit", "formula", net, "", "bold"),
+              ("Net Profit", "Net Margin %", "formula", "=[Net Profit]/[Sales]", "", "percent")]
+    if not payroll:
+        notes.append("No payroll accounts were recognised by name (salary, wages, allowances...), so operating "
+                     "expenses are one line.")
+    if not depreciation:
+        notes.append("No depreciation accounts were found by name, so EBITDA includes any depreciation.")
+    notes.append("Each line's account codes are in the Accounts column of the layout sheet: change them there "
+                 "(for example 4000-4999) and Update report. The check line at the bottom shows any account no line "
+                 "takes.")
+    return lines, notes
+
+
+def location_columns(names):
+    """One year-to-date column per location, their total, NetSuite's total and the difference. They follow the
+    month cell (B8); change From to CM on the layout sheet for the month alone."""
+    new = layouts.new_column
+    labels, columns = [], []
+    for name in names:
+        label = name.split(" : ")[-1].strip() or name
+        if label.lower() in {l.lower() for l in labels}:
+            label = name
+        labels.append(label)
+        columns.append(new(label, "period", "FYS", "CM", {"location": name}))
+    columns += [new("Total locations", "total", "FYS", "CM", None, "=SUM([%s]:[%s])" % (labels[0], labels[-1])),
+                new("All locations in NetSuite", "period", "FYS", "CM"),
+                new("Not in a location", "total", "FYS", "CM", None, "=[All locations in NetSuite]-[Total locations]")]
+    return columns
+
+
+def _by_location(ledger, name):
+    """P&L by location: the measures down the side (account codes typed once), one column per shop."""
+    shops = _leaf_locations(ledger)
+    if not shops:
+        raise ReportError("No locations were found in NetSuite. The P&L by location has one column per location; "
+                          "start from the P&L summary instead.")
+    lines, notes = _location_lines(ledger)
+    if len(shops) > MAX_LOCATION_COLUMNS:
+        notes.append("Only the first %d of %d locations have a column; the rest are in Not in a location."
+                     % (MAX_LOCATION_COLUMNS, len(shops)))
+        shops = shops[:MAX_LOCATION_COLUMNS]
+    design = _design(name, "P&L by Location", lines)
+    design["columns"] = location_columns(shops)
+    notes.append("Not in a location: postings with no location, or in a location without a column. It should be 0.")
+    design["notes"] = notes
+    return design
+
+
+SPECIAL = {"hotel": _hotel, "usali": _usali, "restaurant": _restaurant, "forecast": _forecast, "rolling12": _rolling12,
+           "location": _by_location}
 
 
 def build(ledger, template, name):

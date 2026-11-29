@@ -693,6 +693,60 @@ class LayoutTest(unittest.TestCase):
             server.MOCK_SEGMENTS.clear()
             server.MOCK_SEGMENTS.update(saved)
 
+    def test_pl_by_location(self):
+        """P&L by location: the measures are lines whose account codes are typed once; one column per shop (the
+        lowest-level locations), their total, NetSuite's total and what is in no location."""
+        saved = dict(server.MOCK_SEGMENTS)
+        server.MOCK_SEGMENTS["location"] = ["Qatar", "Qatar : BD Gulf Mall", "Qatar : SOHO Vendome", "LR HO"]
+        try:
+            ledger = new_ledger()
+            chat = server.chat_module.ChatService(ledger)
+            out = chat.design({"op": "wizard", "args": {"template": "location", "month": "Oct 2026"},
+                               "context": {"layouts": [], "sheets": []}})
+            self.assertTrue(out["ok"], out.get("error"))
+            layout = [a for a in out["actions"] if a["sheetName"].startswith("TQ Layout")][0]
+            parsed = server.chat_module.layouts.parse(layout["sheetName"], layout["rows"])
+            columns = parsed["columns"]
+            self.assertEqual([c["label"] for c in columns],
+                             ["BD Gulf Mall", "SOHO Vendome", "LR HO", "Total locations", "All locations in NetSuite",
+                              "Not in a location"])
+            self.assertEqual(columns[0]["filters"], {"location": "Qatar : BD Gulf Mall"})
+            self.assertEqual((columns[0]["from"], columns[0]["to"]), ("FYS", "CM"))   # year to date, rolls forward
+            self.assertEqual(columns[4]["filters"], {})
+            source = {l["label"]: l["source"] for l in parsed["lines"]}
+            self.assertEqual(source["Sales"], "4000-4100")                 # account codes, not account types
+            self.assertEqual(source["Cost of Sales"], "5000")
+            self.assertEqual(source["Payroll"], "6000")                   # Salaries and Wages, found by name
+            self.assertEqual(source["Other Operating Expenses"], "6100-6200")
+            for want in ("Gross Profit", "Gross Margin %", "EBITDA", "EBITDA %", "Net Profit"):
+                self.assertIn(want, source)
+            self.assertFalse(any(l["filter"] for l in parsed["lines"]))  # shops are columns, so the check line works
+            server.chat_module.layouts.check(ledger, parsed)
+            self.assertIsNotNone(server.chat_module.layouts.check_spec(ledger, parsed))
+            report = [a for a in out["actions"] if a["sheetName"] == "P&L by Location"][0]
+            book = Workbook(report["rows"], ledger)
+            at = book.find("Sales")
+            shops, total, everything, rest = (book.value("%s%d" % (c, at)) for c in "CFGH")
+            self.assertAlmostEqual(total + rest, everything, places=2)   # the shops and the rest add up to NetSuite
+            self.assertAlmostEqual(everything, ledger.balances([{"account": "type:Income", "fromPeriod": "Jan 2026",
+                                                                 "toPeriod": "Oct 2026"}])[0]["value"], places=2)
+        finally:
+            server.MOCK_SEGMENTS.clear()
+            server.MOCK_SEGMENTS.update(saved)
+
+    def test_pl_by_location_without_locations(self):
+        saved = dict(server.MOCK_SEGMENTS)
+        server.MOCK_SEGMENTS["location"] = []
+        try:
+            chat = server.chat_module.ChatService(new_ledger())
+            out = chat.design({"op": "wizard", "args": {"template": "location", "month": "Oct 2026"},
+                               "context": {"layouts": [], "sheets": []}})
+            self.assertIn("location", (out.get("error") or out.get("reply") or "").lower())
+            self.assertFalse([a for a in out.get("actions") or [] if a.get("sheetName") == "P&L by Location"])
+        finally:
+            server.MOCK_SEGMENTS.clear()
+            server.MOCK_SEGMENTS.update(saved)
+
     def test_comment_needed_marking(self):
         made = self.chat.design({"op": "wizard", "args": {"template": "monthytd", "month": "Oct 2026", "comments": True},
                                  "context": {"layouts": [], "sheets": []}})
@@ -1120,7 +1174,7 @@ class LayoutTest(unittest.TestCase):
 
     def test_templates_build_reports(self):
         listed = self.chat.design({"op": "templates"})["templates"]
-        self.assertEqual([t["id"] for t in listed], ["monthytd", "management", "summary", "balance", "cashflow", "hotel", "usali", "restaurant", "forecast", "rolling12"])
+        self.assertEqual([t["id"] for t in listed], ["monthytd", "management", "summary", "balance", "cashflow", "location", "hotel", "usali", "restaurant", "forecast", "rolling12"])
         for template in ("monthytd", "summary", "balance", "cashflow"):
             out = self.chat.design({"op": "new", "args": {"template": template}, "context": {"sheets": []}})
             self.assertTrue(out["ok"], out)

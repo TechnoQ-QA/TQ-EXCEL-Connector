@@ -839,7 +839,7 @@ class ChatService:
             "filters in B3:B7) and use Refresh this sheet; everything moves. The numbers come from the data block on "
             "the right of the sheet." % (info["sheet"], info["month"], info["charts"]))}
 
-    WIZARD_ROLLING = ("monthytd", "balance", "hotel", "usali", "restaurant", "forecast", "rolling12")   # follow a month cell
+    WIZARD_ROLLING = ("monthytd", "balance", "hotel", "usali", "restaurant", "forecast", "rolling12", "location")   # follow a month cell
 
     def _wizard(self, context, args):
         """The report wizard: every report it makes is a layout, so it can be changed and rebuilt in place.

@@ -246,6 +246,16 @@ const body = [
   ...one('u-library', 'The layout screen with the company library', 290),
   H2('6.4 Your own format'),
   P('Already have a report format in Excel? Type its line names in one column of a sheet (account numbers in the next column make the match exact). Then New report > **My own format**, pick that sheet and **Create**: each row becomes a report line, matched to accounts and groups such as Sales or Expenses. Check each line’s accounts on the new layout sheet before relying on the figures.'),
+  P('My own format reads **account lines**. A sheet that lists **shops or branches** down the side (sales or EBITDA per shop, by month) is a different report: use **P&L by location** (6.5).'),
+  H2('6.5 P&L by location (one column per shop)'),
+  P('For businesses with several shops, branches or outlets set up as **locations** in NetSuite. New report > **P&L by location**, pick the month, **Create**:'),
+  bullets([
+    '**One column per location**: the lowest-level locations, so a region with shops under it gives a column per shop. Then **Total locations**, **All locations in NetSuite**, and **Not in a location**, which should be 0. If it is not, some postings have no location: give them one in NetSuite.',
+    'Lines: **Sales**, **Cost of Sales**, **Gross Profit** and Gross Margin %, **Payroll** (accounts found by name: salary, wages, allowances...), **Other Operating Expenses**, **EBITDA** and EBITDA %, then depreciation, finance costs, other income and expenses, **Net Profit** and Net Margin %.',
+    'Each line’s **account codes** are in the Accounts column (column A of the report, Accounts or formula on the layout sheet), for example 4000-4999. Change a line’s codes once there and Update report: every shop follows. The check line at the bottom shows any account no line takes.',
+    'Year to date for the month in B8; pick another month and every column rolls forward. For the month alone, change From to CM on the layout sheet.',
+  ]),
+  P('For one shop month by month, use **Last 12 months** with the shop picked in the Location filter (B7), or **one sheet per location** in step 4 of the wizard.'),
 
   // ================================================================ 7
   BR(),
