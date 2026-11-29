@@ -110,6 +110,12 @@ COMMENTS_OFF = re.compile(r"\b(?:no|remove|without|hide)\s+(?:the\s+)?comments?(
 DASHBOARD = re.compile(r"\b(?:(executive|sales|cash|management|kpi|finance|financial|profit\s+and\s+loss|p\s*&\s*l|pnl|position|balance\s+sheet|ratios?|budget(?:\s+vs\.?\s+actual)?)\s+)?dash\s*-?board\b", re.I)
 MONTH_YTD = re.compile(r"\b(?:month\s*(?:and|&|\+|/)\s*(?:ytd|year[\s-]to[\s-]date)|mtd\s*(?:and|&|/|\+)\s*ytd|"
                        r"roll(?:ing|s)?[\s-]?forward\w*|monthly\s+(?:management\s+)?(?:pack|report|p\s*&\s*l|pnl))(?![\w&])")
+# "P&L by location", "shop P&L", "profit and loss by branch": the template with one column per location. A period
+# between the words ("P&L for 2026 by location") keeps the usual report split by location.
+_PL_WORDS = r"(?:p\s*&\s*l|p\s+and\s+l|pnl|p/l|profit\s*(?:and|&|n)?\s*loss|income\s+statement)"
+_SHOP_WORDS = r"(?:locations?|shops?|branch(?:es)?|outlets?|stores?|restaurants?)"
+BY_LOCATION = re.compile(r"(?<![\w&])(?:%s\s+(?:by|per|for\s+each|of\s+each)\s+%s|%s\s+%s)(?![\w&])"
+                         % (_PL_WORDS, _SHOP_WORDS, _SHOP_WORDS, _PL_WORDS), re.I)
 INTENTS = [
     ("layout", re.compile(r"\b(?:custom|layouts?|templates?)\b")),
     ("pl", re.compile(r"\b(?:p\s*&\s*l|p\s+and\s+l|pnl|p/l|profit\s*(?:and|&|n)?\s*loss|income\s+statement|"
@@ -164,6 +170,8 @@ Your own report format (Reports tab, Report layout, does the same by clicking)
 - dashboard for Oct 2026      tiles and charts (executive); also sales, cash, finance (profit and loss),
                               financial position (ratios) and budget dashboard
 - monthly P&L for Oct 2026    month and year to date against last year; pick another month in B8 to roll forward
+- P&L by location for Oct 2026  one column per location (shop, branch), year to date, with EBITDA and a check
+                              against NetSuite; each line's account codes are typed once on the layout sheet
 - highlight changes over 10%  change % cells green at or above, red at or below; no highlights
 - add comments column         a Comments column kept when the report is rebuilt; no comments column
 - highlight 6100 > 5000 red   your own rules: an account, range or line, (in a column), > < between, a colour;
@@ -1597,6 +1605,11 @@ class ChatService:
                     "position" if re.match(r"position|balance|ratio", word) else
                     "budget" if word.startswith("budget") else word)
             return self._dashboard(context, kind, month, mods.get("filters") or {})
+        if msg.take(BY_LOCATION):   # one column per location (shop), year to date, rolling forward from B8
+            mods = self._modifiers(msg)
+            month = self.ledger.periods()[mods["range"][1]]["name"] if mods.get("range") else ""
+            return self._layout_new(context, {"template": "location", "month": month,
+                                              "filters": mods.get("filters") or {}})
         if msg.take(MONTH_YTD):   # the monthly pack: month and year to date, rolling forward from B8
             msg.take(INTENTS[1][1])
             mods = self._modifiers(msg)

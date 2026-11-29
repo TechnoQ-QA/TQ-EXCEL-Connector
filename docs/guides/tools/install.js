@@ -58,7 +58,7 @@ const body = [
     ['PCs', 'Windows 10 or 11, 64-bit. No administrator rights needed.'],
     ['Excel', 'Microsoft 365 (desktop), Excel 2021 or 2024 for Windows.'],
     ['NetSuite', 'Any edition. OneWorld, multi-currency and multi-book are supported, not required.'],
-    ['Network', 'The PCs reach NetSuite over HTTPS. Nothing else is opened.'],
+    ['Network', 'Any internet connection: the office, home or another country. Each PC reaches NetSuite over HTTPS (port 443) itself; it does not need to be on Techno Q’s or any company network, and no port is opened towards the PC. Optional: api.anthropic.com for the AI add-on.'],
   ], [2400, 7238], { firstCol: true }),
 
   // ------------------------------------------------------------------ 2
@@ -162,7 +162,17 @@ const body = [
   ], [3000, 6638], { firstCol: true }),
   H2('5.2 Silent installation'),
   P('Signed in as the user: `TQConnectorSetup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ACCOUNT=1234567`. The user then only signs in. On the administrator’s PC add `/LICENCE="C:\\path\\licence.json"`.'),
-  H2('5.3 Antivirus'),
+  H2('5.3 How it connects (localhost)'),
+  P('The connector runs **on each PC**. The setup page address `https://localhost:3000` means "this PC": Excel talks to the connector on the same PC, and the connector talks to NetSuite over the internet. Nothing is hosted by Techno Q and there is no server to share, so a customer anywhere installs it the same way. The address is reachable only from the PC itself, not from the network.'),
+  table([
+    ['From', 'To'],
+    ['Excel on the PC', 'The connector on the same PC (`localhost:3000`)'],
+    ['The connector', '`<account>.suitetalk.api.netsuite.com` and `<account>.app.netsuite.com` (sign-in, the TQ scripts), HTTPS 443'],
+    ['The connector (optional)', '`api.anthropic.com` for the AI add-on, only when a key is set'],
+  ], [3000, 6638], { firstCol: true }),
+  H2('5.4 Optional: the AI add-on (Claude)'),
+  P('The chat can use Claude, with the customer’s own Anthropic API key: Setup > **AI add-on** > paste the key > Save, on each PC that should have it. Only names (accounts, departments, locations, periods) and the user’s message are sent, never amounts. Details in the User Guide, section 13.1.'),
+  H2('5.5 Antivirus'),
   P('If the antivirus stops the setup or TQConnector.exe, allow Techno Q as a trusted publisher. The program lives in `%LOCALAPPDATA%\\TQ Connector`.'),
 
   // ------------------------------------------------------------------ 6

@@ -558,7 +558,8 @@ by quarter then show account detail; remove column Total`) and offers the neares
 it does not understand.
 
 For free wording and for **screenshots of a report format**, a customer can switch on the AI
-add-on with their own Anthropic API key. Add this to `server\config.json` and restart the server:
+add-on with their own Anthropic API key (Console at platform.claude.com > API keys): setup page >
+**AI add-on** > paste the key > Save (User Guide 13.1). That stores it in `config.json` as:
 
 ```
 "ai": { "apiKey": "<the customer's own key>", "model": "claude-opus-5-5" }

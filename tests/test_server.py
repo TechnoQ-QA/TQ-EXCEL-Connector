@@ -2203,6 +2203,47 @@ class SmartChatTest(unittest.TestCase):
         self.ask("please do something about coffee")
         self.assertIn("coffee", sent["body"]["messages"][0]["content"][0]["text"])
 
+    def test_pl_by_location_from_the_chat(self):
+        saved = dict(server.MOCK_SEGMENTS)
+        server.MOCK_SEGMENTS["location"] = ["BD Gulf Mall", "SOHO Vendome"]
+        try:
+            for said in ("P&L by location for Oct 2026", "shop P&L Oct 2026", "profit and loss by branch for Oct 2026"):
+                out = self.ask(said)
+                self.assertTrue([a for a in out["actions"] if a["sheetName"].startswith("P&L by Location")], said)
+                self.assertEqual(out["design"]["month"], "Oct 2026", said)
+                self.assertEqual([c["label"] for c in out["design"]["columns"]][:2], ["BD Gulf Mall", "SOHO Vendome"])
+            # a period between "P&L" and "by location" is still the usual report split by location
+            split = self.ask("P&L for 2026 by location")
+            self.assertFalse([a for a in split["actions"] if a["sheetName"].startswith("P&L by Location")])
+        finally:
+            server.MOCK_SEGMENTS.clear()
+            server.MOCK_SEGMENTS.update(saved)
+
+    def test_claude_knows_the_reports_and_the_formulas(self):
+        """Claude is given the by-location command and the TQ formulas, so it can build the report or explain how
+        to make it by hand with cells for the month and the account codes."""
+        self.assertIn("P&L by location for", server.chat_module.HELP_TEXT)
+        sent = {}
+
+        def service(url, headers, body):
+            sent.update(body=json.loads(body.decode()))
+            return 200, json.dumps({"content": [{"type": "tool_use", "name": "respond", "input": {
+                "reply": "Here is the report by shop.", "commands": ["P&L by location for Oct 2026"]}}]})
+
+        saved = dict(server.MOCK_SEGMENTS)
+        server.MOCK_SEGMENTS["location"] = ["BD Gulf Mall", "SOHO Vendome"]
+        try:
+            self.chat.assistant = server.assistant_module.Assistant(
+                {"apiKey": "k-test"}, server.chat_module.HELP_TEXT, transport=service)
+            out = self.ask("ai: sales and EBITDA for each of our shops")
+            self.assertTrue([a for a in out["actions"] if a["sheetName"].startswith("P&L by Location")])
+            rules = sent["body"]["system"][0]["text"]
+            for want in ("P&L by location for", "=TQ.BALANCE(", "TQ.PERIOD", "TQ.LIST", "location"):
+                self.assertIn(want, rules)
+        finally:
+            server.MOCK_SEGMENTS.clear()
+            server.MOCK_SEGMENTS.update(saved)
+
     def test_ai_add_on_errors_are_plain(self):
         make = lambda status, text: server.assistant_module.Assistant(  # noqa: E731
             {"apiKey": "k"}, "g", transport=lambda *a: (status, text))

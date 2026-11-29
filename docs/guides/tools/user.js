@@ -255,6 +255,7 @@ const body = [
     'Each line’s **account codes** are in the Accounts column (column A of the report, Accounts or formula on the layout sheet), for example 4000-4999. Change a line’s codes once there and Update report: every shop follows. The check line at the bottom shows any account no line takes.',
     'Year to date for the month in B8; pick another month and every column rolls forward. For the month alone, change From to CM on the layout sheet.',
   ]),
+  P('In the chat: **P&L by location for Nov 2025**.'),
   P('For one shop month by month, use **Last 12 months** with the shop picked in the Location filter (B7), or **one sheet per location** in step 4 of the wizard.'),
 
   // ================================================================ 7
@@ -333,6 +334,17 @@ const body = [
     ['`Parent*`', 'A subsidiary consolidated with the ones under it (OneWorld)'],
     ['`Brand: Premium; Name: Al Noor`', 'Other filters: custom segments, customers and vendors, items'],
   ], [5200, 4438]),
+  H2('9.1 A report by hand: the month and the account codes in fixed cells'),
+  P('Every part of a TQ formula can point at a cell. Put the month and the account codes in cells of their own, and the whole sheet follows them. Example: shops down the side, months across.'),
+  table([
+    ['Cell', 'Type'],
+    ['B1', 'The month, e.g. `Nov 2025`'],
+    ['B2', 'The account codes, e.g. `4000-4999` (or `type:Income`, or `4000, 4100-4199`)'],
+    ['D4', '`=TQ.PERIOD($B$1,"FYS")` the first month of the year; E4 `=TQ.PERIOD(D4,1)` the next month, copied across'],
+    ['C5 down', 'The shop (location) names as NetSuite shows them, or `=TQ.LIST("locations")` so a new shop appears by itself'],
+    ['D5', '`=TQ.BALANCE($B$2,D$4,D$4,"","","",$C5)`, copied across and down'],
+  ], [2000, 7638], { firstCol: true }),
+  P('Change B1 or B2 and press **Refresh**: every figure follows. For the year to date use `=TQ.BALANCE($B$2,TQ.PERIOD($B$1,"FYS"),$B$1,"","","",$C5)`. Totals, gross profit, EBITDA and % are ordinary Excel formulas on top. A sheet made by hand is yours to shape, but the panel cannot rebuild it; a report from New report keeps its recipe on its TQ Layout sheet (section 6). You can mix them: point your own formulas at a report’s month cell B8.'),
   P('**Lists:** gear menu > Formulas and lists > Insert a list at the selected cell: accounts, periods, subsidiaries, departments, classes or locations. With **Live list** ticked (the default) it inserts a `=TQ.LIST` formula, so a new account or department appears by itself at the next refresh; untick it for plain values.'),
 
   // ================================================================ 10
@@ -395,7 +407,23 @@ const body = [
     ['create layout', '"add column Q1 2025", "add line Rent accounts 6100-6199", "remove line Rent", "update report"'],
     ['help', 'Everything the chat understands'],
   ], [4600, 5038]),
-  P('The chat understands report commands. With the optional AI add-on (set up by your administrator with your company’s own key) it also reads pictures of report formats and free-form questions.'),
+  P('The chat understands report commands, for example **P&L by location for Nov 2025** (section 6.5). Type **help** for the full list.'),
+  H2('13.1 The AI add-on (Claude)'),
+  P('Optional. With it, the chat also understands free wording ("sales and EBITDA for each of our shops"), **reads a picture of a report format** and makes the layout, and explains TQ formulas ("how do I make this sheet by hand with the month in one cell?"). It uses **Claude**, from Anthropic, with **your company’s own API key**: Techno Q does not charge for it, and your company pays Anthropic for each use.'),
+  P('**Switch it on (an administrator, once per PC):**'),
+  steps([
+    'Create an Anthropic account at **platform.claude.com** (Console), add billing, and under **API keys** create a key. Keep it like a password.',
+    'On the PC open the setup page (Start menu > TQ Connector, or the panel’s gear > Setup) > **AI add-on**.',
+    'Paste the key and click **Save**. The panel’s status line then says **AI add-on on**.',
+  ]),
+  P('**Use it:** type in the chat as usual; anything the built-in commands do not understand goes to Claude. Start a message with **ai:** to send it to Claude directly. Click **Picture** (or paste a screenshot into the message box) to have Claude rebuild a report format; the figures in the picture are ignored.'),
+  table([
+    ['', ''],
+    ['What is sent to Claude', 'Your message, the picture you attach, the chart of accounts (number, name, type), the names of periods, departments, classes, locations and subsidiaries, and the lines and columns of the workbook’s layouts.'],
+    ['What is never sent', 'Balances, amounts or transactions. Claude never writes to the workbook: it returns commands, and the add-in runs them with the same checks as a typed command.'],
+    ['Switch it off', 'Setup > AI add-on > tick **Switch the AI add-on off** > Save (or clear the key).'],
+    ['Network', 'The PC must reach **api.anthropic.com** over HTTPS (port 443). If the company firewall blocks it, the chat says the AI service could not be reached; everything else keeps working.'],
+  ], [2600, 7038], { firstCol: true }),
 
   // ================================================================ 14
   BR(),
