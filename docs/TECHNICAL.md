@@ -6,8 +6,8 @@ guide.
 
 | Part | Version (Nov 2026) |
 |---|---|
-| Connector (TQConnector.exe, `server/server.py` `VERSION`) | 1.5.5 |
-| Excel add-in (`addin/manifest.xml` `<Version>`) | 1.5.5.0 |
+| Connector (TQConnector.exe, `server/server.py` `VERSION`) | 1.5.6 |
+| Excel add-in (`addin/manifest.xml` `<Version>`) | 1.5.6.0 |
 | NetSuite script (`netsuite/tq_excel_core.js` `VERSION`) | 9 |
 | NetSuite package (SuiteCloud SDF project, `netsuite/sdf`) | deployed to Techno Q 12253116 and the sandbox 65987_SB1 |
 | NetSuite bundle (what customers install) | **715956** "TQ Excel Connector", in Techno Q's account 12253116 |

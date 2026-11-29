@@ -96,7 +96,7 @@ flush();
 
 const body = [
   ...c.cover('Technical Reference', 'How TQ Connector is built: NetSuite scripts, connector, add-in, installer and security',
-    ['Version 1.5  ·  November 2026', 'Internal: Techno Q', 'Connector 1.5.5  ·  Add-in 1.5.5.0  ·  NetSuite script 9  ·  Bundle 715956']),
+    ['Version 1.5  ·  November 2026', 'Internal: Techno Q', 'Connector 1.5.6  ·  Add-in 1.5.6.0  ·  NetSuite script 9  ·  Bundle 715956']),
   ...c.toc(),
   ...out,
 ];
